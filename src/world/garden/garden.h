@@ -59,7 +59,7 @@ struct Operation
 
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename OperationType>
-    inline void SerializationOp(Stream& s, OperationType ser_action, int, int)
+    inline void SerializationOp(Stream& s, OperationType ser_action, int nType, int nVersion)
     {
         READWRITE(protocolVersion);
         READWRITE(networkId);
@@ -87,7 +87,7 @@ struct Cell
 
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename OperationType>
-    inline void SerializationOp(Stream& s, OperationType ser_action, int, int)
+    inline void SerializationOp(Stream& s, OperationType ser_action, int nType, int nVersion)
     {
         READWRITE(item);
         READWRITE(anchorBlockHeight);
@@ -108,27 +108,35 @@ struct Snapshot
 
     Snapshot();
 
+    template <typename Stream>
+    inline void SerializeCells(Stream& s, CSerActionUnserialize, int nType, int nVersion)
+    {
+        uint64_t cellCount = ReadCompactSize(s);
+        if (cellCount != WIDTH * HEIGHT)
+            throw std::ios_base::failure("Invalid Garden snapshot cell count");
+        cells.resize(cellCount);
+        for (size_t i = 0; i < cells.size(); ++i)
+            ::SerReadWrite(s, cells[i], nType, nVersion, CSerActionUnserialize());
+    }
+
+    template <typename Stream>
+    inline void SerializeCells(Stream& s, CSerActionSerialize, int nType, int nVersion)
+    {
+        if (cells.size() != WIDTH * HEIGHT)
+            throw std::ios_base::failure("Invalid Garden snapshot cell count");
+        WriteCompactSize(s, cells.size());
+        for (size_t i = 0; i < cells.size(); ++i)
+            ::SerReadWrite(s, cells[i], nType, nVersion, CSerActionSerialize());
+    }
+
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename OperationType>
-    inline void SerializationOp(Stream& s, OperationType ser_action, int, int)
+    inline void SerializationOp(Stream& s, OperationType ser_action, int nType, int nVersion)
     {
         READWRITE(protocolVersion);
         READWRITE(networkId);
         READWRITE(baseBlockHeight);
-        if (ser_action.ForRead()) {
-            uint64_t cellCount = ReadCompactSize(s);
-            if (cellCount != WIDTH * HEIGHT)
-                throw std::ios_base::failure("Invalid Garden snapshot cell count");
-            cells.resize(cellCount);
-            for (size_t i = 0; i < cells.size(); ++i)
-                READWRITE(cells[i]);
-        } else {
-            if (cells.size() != WIDTH * HEIGHT)
-                throw std::ios_base::failure("Invalid Garden snapshot cell count");
-            WriteCompactSize(s, cells.size());
-            for (size_t i = 0; i < cells.size(); ++i)
-                READWRITE(cells[i]);
-        }
+        SerializeCells(s, ser_action, nType, nVersion);
         READWRITE(stateHash);
     }
 };
@@ -142,7 +150,7 @@ struct StateRequest
 
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename OperationType>
-    inline void SerializationOp(Stream& s, OperationType ser_action, int, int)
+    inline void SerializationOp(Stream& s, OperationType ser_action, int nType, int nVersion)
     {
         READWRITE(protocolVersion);
         READWRITE(networkId);
