@@ -60,7 +60,7 @@ void WorldCanvasWidget::setSelectedColor(int color)
 {
     if (color >= 0 && color < 16) {
         selected = color;
-        emit colorChanged(selected);
+        Q_EMIT colorChanged(selected);
         update();
     }
 }
@@ -104,7 +104,7 @@ void WorldCanvasWidget::mousePressEvent(QMouseEvent *event)
         int x, y;
         if (screenToCell(event->pos(), x, y)) {
             paintCell(x, y);
-            emit positionChanged(x, y);
+            Q_EMIT positionChanged(x, y);
             update();
         }
     } else if (event->button() == Qt::MiddleButton || event->button() == Qt::RightButton) {
@@ -118,9 +118,9 @@ void WorldCanvasWidget::mouseMoveEvent(QMouseEvent *event)
 {
     int x, y;
     if (screenToCell(event->pos(), x, y))
-        emit positionChanged(x, y);
+        Q_EMIT positionChanged(x, y);
     else
-        emit positionChanged(-1, -1);
+        Q_EMIT positionChanged(-1, -1);
 
     if (dragging) {
         QPoint delta = event->pos() - dragLast;
