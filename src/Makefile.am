@@ -181,6 +181,7 @@ BITCOIN_CORE_H = \
   torcontrol.h \
   txdb.h \
   txmempool.h \
+  world/garden/garden.h \
   ui_interface.h \
   uint256.h \
   undo.h \
@@ -247,6 +248,7 @@ libbitcoin_server_a_SOURCES = \
   torcontrol.cpp \
   txdb.cpp \
   txmempool.cpp \
+  world/garden/garden.cpp \
   ui_interface.cpp \
   validationinterface.cpp \
   versionbits.cpp \

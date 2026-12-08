@@ -46,6 +46,7 @@
 #include "versionbits.h"
 #include "key.h"
 #include "wallet/wallet.h"
+#include "world/garden/garden.h"
 
 #include <atomic>
 #include <sstream>
@@ -5091,6 +5092,34 @@ void static ProcessGetData(CNode* pfrom, const Consensus::Params& consensusParam
     }
 }
 
+bool Garden::SubmitLocal(uint32_t x, uint32_t y, uint8_t item)
+{
+    if (!IsEnabled() || !Initialize())
+        return false;
+
+    uint32_t anchorHeight;
+    uint256 anchorHash;
+    {
+        LOCK(cs_main);
+        CBlockIndex* tip = chainActive.Tip();
+        if (!tip)
+            return false;
+        anchorHeight = (uint32_t)tip->nHeight;
+        anchorHash = tip->GetBlockHash();
+    }
+
+    Operation operation;
+    if (!GetManager().CreateLocalOperation(x, y, item, anchorHeight, anchorHash, operation))
+        return false;
+
+    LOCK(cs_vNodes);
+    BOOST_FOREACH(CNode* peer, vNodes) {
+        if (!peer->fDisconnect)
+            peer->PushMessage(NetMsgType::GARDENOP, operation);
+    }
+    return true;
+}
+
 bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, int64_t nTimeReceived, const CChainParams& chainparams)
 {
     LogPrint("net", "received: %s (%u bytes) peer=%d\n", SanitizeString(strCommand), vRecv.size(), pfrom->id);
@@ -5266,6 +5295,138 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
         return false;
     }
 
+    else if (strCommand == NetMsgType::GARDENOP ||
+             strCommand == NetMsgType::GARDENREQ ||
+             strCommand == NetMsgType::GARDENSTATE)
+    {
+        if (!Garden::IsEnabled() || vRecv.size() > Garden::MAX_P2P_MESSAGE_SIZE)
+            return true;
+        size_t expectedSize = strCommand == NetMsgType::GARDENOP ? Garden::OPERATION_MESSAGE_SIZE :
+            (strCommand == NetMsgType::GARDENREQ ? Garden::STATE_REQUEST_MESSAGE_SIZE : Garden::SNAPSHOT_MESSAGE_SIZE);
+        if (vRecv.size() != expectedSize || !Garden::GetManager().AllowPeerMessage(pfrom->id))
+            return true;
+        if (!Garden::Initialize())
+            return true;
+
+        uint32_t currentHeight;
+        {
+            LOCK(cs_main);
+            currentHeight = (uint32_t)std::max(0, chainActive.Height());
+        }
+
+        if (strCommand == NetMsgType::GARDENOP) {
+            Garden::Operation operation;
+            try {
+                vRecv >> operation;
+            } catch (const std::exception& e) {
+                LogPrint("net", "Ignoring malformed Garden operation from peer=%d: %s\n", pfrom->id, e.what());
+                return true;
+            }
+            if (!vRecv.empty())
+                return true;
+            bool anchorValid = false;
+            {
+                LOCK(cs_main);
+                int chainHeight = chainActive.Height();
+                currentHeight = (uint32_t)std::max(0, chainHeight);
+                if (chainHeight >= 0 && operation.anchorBlockHeight <= (uint32_t)chainHeight &&
+                    (uint32_t)chainHeight - operation.anchorBlockHeight <= Garden::MAX_ANCHOR_AGE) {
+                    CBlockIndex* anchor = chainActive[operation.anchorBlockHeight];
+                    anchorValid = anchor && anchor->GetBlockHash() == operation.anchorBlockHash;
+                }
+            }
+            if (!anchorValid) {
+                LogPrint("net", "Ignoring Garden operation from peer=%d with an unknown or stale chain anchor\n", pfrom->id);
+                return true;
+            }
+
+            Garden::ApplyResult result = Garden::GetManager().ApplyRemoteOperation(operation, currentHeight);
+            if (result == Garden::APPLY_ACCEPTED) {
+                LOCK(cs_vNodes);
+                BOOST_FOREACH(CNode* peer, vNodes) {
+                    if (peer != pfrom && !peer->fDisconnect)
+                        peer->PushMessage(NetMsgType::GARDENOP, operation);
+                }
+            } else if (result == Garden::APPLY_INVALID) {
+                LogPrint("net", "Ignoring invalid Garden operation from peer=%d\n", pfrom->id);
+            }
+            return true;
+        }
+
+        if (strCommand == NetMsgType::GARDENREQ) {
+            Garden::StateRequest request;
+            try {
+                vRecv >> request;
+            } catch (const std::exception& e) {
+                LogPrint("net", "Ignoring malformed Garden request from peer=%d: %s\n", pfrom->id, e.what());
+                return true;
+            }
+            if (!vRecv.empty())
+                return true;
+            if (request.protocolVersion != Garden::PROTOCOL_VERSION ||
+                request.networkId != chainparams.GenesisBlock().GetHash())
+                return true;
+            Garden::Snapshot snapshot = Garden::GetManager().GetSnapshot(currentHeight);
+            pfrom->PushMessage(NetMsgType::GARDENSTATE, snapshot);
+            return true;
+        }
+
+        Garden::Snapshot snapshot;
+        try {
+            vRecv >> snapshot;
+        } catch (const std::exception& e) {
+            LogPrint("net", "Ignoring malformed Garden snapshot from peer=%d: %s\n", pfrom->id, e.what());
+            return true;
+        }
+        if (!vRecv.empty())
+            return true;
+        if (snapshot.cells.size() != Garden::WIDTH * Garden::HEIGHT ||
+            snapshot.protocolVersion != Garden::PROTOCOL_VERSION ||
+            snapshot.networkId != chainparams.GenesisBlock().GetHash())
+            return true;
+
+        bool anchorsValid = true;
+        {
+            LOCK(cs_main);
+            int chainHeight = chainActive.Height();
+            currentHeight = (uint32_t)std::max(0, chainHeight);
+            for (uint32_t y = 0; y < Garden::HEIGHT && anchorsValid; ++y) {
+                for (uint32_t x = 0; x < Garden::WIDTH; ++x) {
+                    const Garden::Cell& cell = snapshot.cells[y * Garden::WIDTH + x];
+                    if (Garden::IsEmptyCell(cell))
+                        continue;
+                    if (chainHeight < 0 || cell.anchorBlockHeight > (uint32_t)chainHeight) {
+                        anchorsValid = false;
+                        break;
+                    }
+                    CBlockIndex* anchor = chainActive[cell.anchorBlockHeight];
+                    if (!anchor || anchor->GetBlockHash() != cell.anchorBlockHash) {
+                        anchorsValid = false;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!anchorsValid) {
+            LogPrintf("Ignoring Garden snapshot from peer=%d with an unknown chain anchor\n", pfrom->id);
+            return true;
+        }
+
+        uint256 localStateHash = Garden::GetManager().GetSnapshot(currentHeight).stateHash;
+        bool changed = false;
+        if (!Garden::GetManager().MergeSnapshot(snapshot, currentHeight, changed)) {
+            LogPrint("net", "Ignoring invalid Garden snapshot from peer=%d\n", pfrom->id);
+            return true;
+        }
+        if (Garden::GetManager().RecordPeerSnapshot(pfrom->id, snapshot.stateHash))
+            LogPrintf("Garden snapshot disagreement detected at peer=%d; merging by deterministic cell ordering\n", pfrom->id);
+        if (changed || localStateHash != snapshot.stateHash) {
+            Garden::Snapshot merged = Garden::GetManager().GetSnapshot(currentHeight);
+            pfrom->PushMessage(NetMsgType::GARDENSTATE, merged);
+        }
+        return true;
+    }
+
 
     else if (strCommand == NetMsgType::VERACK)
     {
@@ -5293,6 +5454,11 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
             bool fAnnounceUsingCMPCTBLOCK = false;
             uint64_t nCMPCTBLOCKVersion = 1;
             pfrom->PushMessage(NetMsgType::SENDCMPCT, fAnnounceUsingCMPCTBLOCK, nCMPCTBLOCKVersion);
+        }
+        if (Garden::IsEnabled() && Garden::Initialize()) {
+            Garden::StateRequest request;
+            request.networkId = chainparams.GenesisBlock().GetHash();
+            pfrom->PushMessage(NetMsgType::GARDENREQ, request);
         }
     }
 

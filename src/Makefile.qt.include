@@ -236,6 +236,7 @@ BITCOIN_QT_H = \
   qt/walletmodeltransaction.h \
   qt/walletview.h \
   qt/worldpage.h \
+  world/garden/garden.h \
   world/worldcanvas.h \
   qt/winshutdownmonitor.h
 

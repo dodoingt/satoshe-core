@@ -21,6 +21,7 @@
 #include "scheduler.h"
 #include "ui_interface.h"
 #include "utilstrencodings.h"
+#include "world/garden/garden.h"
 
 #ifdef WIN32
 #include <string.h>
@@ -2445,6 +2446,7 @@ CNode::~CNode()
     if (pfilter)
         delete pfilter;
 
+    Garden::GetManager().ForgetPeer(GetId());
     GetNodeSignals().FinalizeNode(GetId());
 }
 

@@ -19,6 +19,7 @@
 #include "transactionview.h"
 #include "walletmodel.h"
 #include "worldpage.h"
+#include "world/garden/garden.h"
 
 #include "ui_interface.h"
 #include "util.h"
@@ -66,9 +67,11 @@ WalletView::WalletView(const PlatformStyle *_platformStyle, const Config *cfg, Q
     addWidget(transactionsPage);
     addWidget(receiveCoinsPage);
     addWidget(sendCoinsPage);
-    if (GetBoolArg("-world", false))
+    bool includeCanvas = GetBoolArg("-world", false);
+    bool includeGarden = Garden::IsEnabled();
+    if (includeCanvas || includeGarden)
     {
-        worldPage = new WorldPage(this);
+        worldPage = new WorldPage(includeCanvas, includeGarden, this);
         addWidget(worldPage);
     }
 
@@ -119,6 +122,8 @@ void WalletView::setClientModel(ClientModel *clientModel)
 
     overviewPage->setClientModel(clientModel);
     sendCoinsPage->setClientModel(clientModel);
+    if (worldPage)
+        worldPage->setClientModel(clientModel);
 }
 
 void WalletView::setWalletModel(WalletModel *walletModel)

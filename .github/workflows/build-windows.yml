@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - build-windows-action
+      - world-garden-p2p-v02
   pull_request:
     branches:
       - world-gui-v01
