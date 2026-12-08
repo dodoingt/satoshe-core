@@ -207,7 +207,7 @@ bool State::Load(const boost::filesystem::path& path, const uint256& networkIdIn
     }
 
     uint256 expectedChecksum = Hash(bytes.begin(), bytes.begin() + bytes.size() - 32);
-    CDataStream stream(bytes.begin(), bytes.end(), SER_DISK, CLIENT_VERSION);
+    CDataStream stream(bytes, SER_DISK, CLIENT_VERSION);
     char magic[sizeof(FILE_MAGIC)];
     uint8_t version = 0;
     uint16_t width = 0;
