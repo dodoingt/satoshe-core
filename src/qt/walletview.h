@@ -20,6 +20,7 @@ class TransactionView;
 class WalletModel;
 class AddressBookPage;
 class Config;
+class WorldPage;
 
 QT_BEGIN_NAMESPACE
 class QModelIndex;
@@ -65,6 +66,7 @@ private:
     SendCoinsDialog *sendCoinsPage;
     AddressBookPage *usedSendingAddressesPage;
     AddressBookPage *usedReceivingAddressesPage;
+    WorldPage *worldPage;
 
     TransactionView *transactionView;
 
@@ -85,6 +87,8 @@ public Q_SLOTS:
     void gotoSignMessageTab(QString addr = "");
     /** Show Sign/Verify Message dialog and switch to verify message tab */
     void gotoVerifyMessageTab(QString addr = "");
+    /** Switch to the optional local World page */
+    void gotoWorldPage();
 
     /** Show incoming transaction notification for new transactions.
 

@@ -90,6 +90,7 @@ BitcoinGUI::BitcoinGUI(const Config *cfg, const PlatformStyle *platformStyle, co
     appMenuBar(0),
     overviewAction(0),
     historyAction(0),
+    worldAction(0),
     quitAction(0),
     sendCoinsAction(0),
     sendCoinsMenuAction(0),
@@ -312,6 +313,16 @@ void BitcoinGUI::createActions()
     historyAction->setShortcut(QKeySequence(Qt::ALT + Qt::Key_4));
     tabGroup->addAction(historyAction);
 
+    if (GetBoolArg("-world", false))
+    {
+        worldAction = new QAction(tr("&World"), this);
+        worldAction->setStatusTip(tr("Open the local World canvas"));
+        worldAction->setToolTip(worldAction->statusTip());
+        worldAction->setCheckable(true);
+        worldAction->setShortcut(QKeySequence(Qt::ALT + Qt::Key_5));
+        tabGroup->addAction(worldAction);
+    }
+
 #ifdef ENABLE_WALLET
     // These showNormalIfMinimized are needed because Send Coins and Receive Coins
     // can be triggered from the tray menu, and need to show the GUI to be useful.
@@ -327,6 +338,11 @@ void BitcoinGUI::createActions()
     connect(receiveCoinsMenuAction, SIGNAL(triggered()), this, SLOT(gotoReceiveCoinsPage()));
     connect(historyAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
     connect(historyAction, SIGNAL(triggered()), this, SLOT(gotoHistoryPage()));
+    if (worldAction)
+    {
+        connect(worldAction, SIGNAL(triggered()), this, SLOT(showNormalIfMinimized()));
+        connect(worldAction, SIGNAL(triggered()), this, SLOT(gotoWorldPage()));
+    }
 #endif // ENABLE_WALLET
 
     quitAction = new QAction(platformStyle->TextColorIcon(":/icons/quit"), tr("E&xit"), this);
@@ -468,6 +484,8 @@ void BitcoinGUI::createToolBars()
         toolbar->addAction(sendCoinsAction);
         toolbar->addAction(receiveCoinsAction);
         toolbar->addAction(historyAction);
+        if (worldAction)
+            toolbar->addAction(worldAction);
         overviewAction->setChecked(true);
     }
 }
@@ -567,6 +585,8 @@ void BitcoinGUI::setWalletActionsEnabled(bool enabled)
     receiveCoinsAction->setEnabled(enabled);
     receiveCoinsMenuAction->setEnabled(enabled);
     historyAction->setEnabled(enabled);
+    if (worldAction)
+        worldAction->setEnabled(enabled);
     encryptWalletAction->setEnabled(enabled);
     backupWalletAction->setEnabled(enabled);
     changePassphraseAction->setEnabled(enabled);
@@ -704,6 +724,13 @@ void BitcoinGUI::gotoHistoryPage()
 {
     historyAction->setChecked(true);
     if (walletFrame) walletFrame->gotoHistoryPage();
+}
+
+void BitcoinGUI::gotoWorldPage()
+{
+    if (worldAction)
+        worldAction->setChecked(true);
+    if (walletFrame) walletFrame->gotoWorldPage();
 }
 
 void BitcoinGUI::gotoReceiveCoinsPage()

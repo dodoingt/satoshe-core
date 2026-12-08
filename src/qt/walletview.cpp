@@ -18,8 +18,10 @@
 #include "transactiontablemodel.h"
 #include "transactionview.h"
 #include "walletmodel.h"
+#include "worldpage.h"
 
 #include "ui_interface.h"
+#include "util.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -58,11 +60,17 @@ WalletView::WalletView(const PlatformStyle *_platformStyle, const Config *cfg, Q
 
     usedSendingAddressesPage = new AddressBookPage(platformStyle, AddressBookPage::ForEditing, AddressBookPage::SendingTab, this);
     usedReceivingAddressesPage = new AddressBookPage(platformStyle, AddressBookPage::ForEditing, AddressBookPage::ReceivingTab, this);
+    worldPage = 0;
 
     addWidget(overviewPage);
     addWidget(transactionsPage);
     addWidget(receiveCoinsPage);
     addWidget(sendCoinsPage);
+    if (GetBoolArg("-world", false))
+    {
+        worldPage = new WorldPage(this);
+        addWidget(worldPage);
+    }
 
     // Clicking on a transaction on the overview pre-selects the transaction on the transaction history page
     connect(overviewPage, SIGNAL(transactionClicked(QModelIndex)), transactionView, SLOT(focusTransaction(QModelIndex)));
@@ -177,6 +185,12 @@ void WalletView::gotoOverviewPage()
 void WalletView::gotoHistoryPage()
 {
     setCurrentWidget(transactionsPage);
+}
+
+void WalletView::gotoWorldPage()
+{
+    if (worldPage)
+        setCurrentWidget(worldPage);
 }
 
 void WalletView::gotoReceiveCoinsPage()
