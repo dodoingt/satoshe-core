@@ -457,7 +457,8 @@ void ExplorePage::updateStatus()
         lastSensorBand > Faucet::SENSOR_NO_SIGNAL;
     sensorLabel->setStyleSheet(QString("font-size: 18px; font-weight: bold; border: %1px solid %2; padding: 8px;")
         .arg(pulse ? 4 : 2).arg(SensorColor(lastSensorBand).name()));
-    sensorProgress->setValue(qMax(Faucet::SENSOR_NO_SIGNAL, lastSensorBand));
+    sensorProgress->setValue(
+    qMax(static_cast<int>(Faucet::SENSOR_NO_SIGNAL), lastSensorBand));
     sensorProgress->setStyleSheet(QString("QProgressBar::chunk { background-color: %1; }")
         .arg(SensorColor(lastSensorBand).name()));
     std::string error;
