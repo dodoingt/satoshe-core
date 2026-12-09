@@ -537,7 +537,8 @@ static UniValue FaucetInfoRPC(const UniValue& params, bool fHelp)
         throw std::runtime_error("faucetinfo \"address\"\nReturns the available Faucet amount and status.");
     if (!IsServerEnabled())
         throw JSONRPCError(RPC_METHOD_NOT_FOUND, "Faucet server is disabled on this network or by configuration.");
-    EnsureWalletIsAvailable(false);
+    if (!pwalletMain)
+        throw JSONRPCError(RPC_WALLET_ERROR, "Faucet wallet is not available.");
     const std::string address = params[0].get_str();
     if (address.size() > 128 || !IsValidDestination(DecodeDestination(address)))
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY, "Invalid receiving address.");
@@ -564,7 +565,8 @@ static UniValue FaucetClaimRPC(const UniValue& params, bool fHelp)
         throw std::runtime_error("faucetclaim \"network\" \"address\" \"nonce\" request_time \"signature\"\nSubmit a signed Faucet claim.");
     if (!IsServerEnabled())
         throw JSONRPCError(RPC_METHOD_NOT_FOUND, "Faucet server is disabled on this network or by configuration.");
-    EnsureWalletIsAvailable(false);
+    if (!pwalletMain)
+        throw JSONRPCError(RPC_WALLET_ERROR, "Faucet wallet is not available.");
     if (!params[0].isStr() || !params[1].isStr() || !params[2].isStr() ||
         !params[3].isNum() || !params[4].isStr())
         throw JSONRPCError(RPC_TYPE_ERROR, "Invalid Faucet claim fields.");
@@ -580,8 +582,10 @@ static UniValue FaucetClaimRPC(const UniValue& params, bool fHelp)
         !IsCanonicalNonce(nonce))
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Faucet claim exceeds size limits or contains malformed fields.");
 
-    const std::vector<unsigned char> signature = DecodeBase64(signatureText);
-    if (signature.size() != 65 || EncodeBase64(&signature[0], signature.size()) != signatureText)
+    bool invalidBase64 = false;
+    const std::vector<unsigned char> signature = DecodeBase64(signatureText.c_str(), &invalidBase64);
+    if (invalidBase64 || signature.size() != 65 ||
+        EncodeBase64(&signature[0], signature.size()) != signatureText)
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Malformed Faucet claim signature.");
 
     StoredClaim claim;
