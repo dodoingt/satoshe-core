@@ -1,6 +1,7 @@
 #include "worldpage.h"
 
 #include "clientmodel.h"
+#include "explorepage.h"
 #include "faucetpage.h"
 #include "guiutil.h"
 
@@ -306,10 +307,12 @@ void GardenCanvasWidget::wheelEvent(QWheelEvent *event)
     update();
 }
 
-WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet, QWidget *parent) :
+WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet,
+                     bool includeExplore, QWidget *parent) :
     QWidget(parent),
     canvasWidget(0),
     gardenCanvasWidget(0),
+    explorePage(0),
     faucetPage(0),
     coordinateLabel(0),
     colorLabel(0),
@@ -325,6 +328,7 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet,
     int canvasIndex = -1;
     int gardenIndex = -1;
     int faucetIndex = -1;
+    int exploreIndex = -1;
 
     if (includeCanvas) {
         QWidget *canvasView = new QWidget(viewStack);
@@ -432,6 +436,11 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet,
                 this, &WorldPage::donationRequested);
     }
 
+    if (includeExplore) {
+        explorePage = new ExplorePage(viewStack);
+        exploreIndex = viewStack->addWidget(explorePage);
+    }
+
     if (viewStack->count() > 1) {
         QHBoxLayout *modeLayout = new QHBoxLayout();
         if (canvasIndex >= 0) {
@@ -449,6 +458,11 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet,
             modeLayout->addWidget(button);
             connect(button, &QPushButton::clicked, this, [this, faucetIndex]() { viewStack->setCurrentIndex(faucetIndex); });
         }
+        if (exploreIndex >= 0) {
+            QPushButton *button = new QPushButton(tr("Explore"), this);
+            modeLayout->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [this, exploreIndex]() { viewStack->setCurrentIndex(exploreIndex); });
+        }
         modeLayout->addStretch();
         layout->addLayout(modeLayout);
     }
@@ -459,12 +473,16 @@ void WorldPage::setClientModel(ClientModel *model)
 {
     clientModel = model;
     updateGardenStatus();
+    if (explorePage)
+        explorePage->setClientModel(model);
 }
 
 void WorldPage::setWalletModel(WalletModel *model)
 {
     if (faucetPage)
         faucetPage->setWalletModel(model);
+    if (explorePage)
+        explorePage->setWalletModel(model);
 }
 
 void WorldPage::updateGardenStatus()

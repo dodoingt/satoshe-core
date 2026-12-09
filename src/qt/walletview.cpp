@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "walletview.h"
+#include "world/explore/explore.h"
 
 #include "addressbookpage.h"
 #include "askpassphrasedialog.h"
@@ -71,9 +72,10 @@ WalletView::WalletView(const PlatformStyle *_platformStyle, const Config *cfg, Q
     bool includeCanvas = GetBoolArg("-world", false);
     bool includeGarden = Garden::IsEnabled();
     bool includeFaucet = Faucet::IsGuiEnabled();
-    if (includeCanvas || includeGarden || includeFaucet)
+    bool includeExplore = Explore::IsEnabled();
+    if (includeCanvas || includeGarden || includeFaucet || includeExplore)
     {
-        worldPage = new WorldPage(includeCanvas, includeGarden, includeFaucet, this);
+        worldPage = new WorldPage(includeCanvas, includeGarden, includeFaucet, includeExplore, this);
         addWidget(worldPage);
         connect(worldPage, &WorldPage::donationRequested, this,
                 [this](const QString& address, const QString& label) {

@@ -39,6 +39,7 @@
 #include "utilstrencodings.h"
 #include "validationinterface.h"
 #include "world/garden/garden.h"
+#include "world/explore/explore.h"
 #ifdef ENABLE_WALLET
 #include "wallet/faucet.h"
 #include "wallet/wallet.h"
@@ -479,6 +480,7 @@ std::string HelpMessage(HelpMessageMode mode)
     strUsage += HelpMessageOpt("-rpcthreads=<n>", strprintf(_("Set the number of threads to service RPC calls (default: %d)"), DEFAULT_HTTP_THREADS));
     strUsage += HelpMessageOpt("-faucet=<n>", _("Enable the optional Faucet wallet page on testnet and regtest only"));
     strUsage += HelpMessageOpt("-faucetserver=<n>", _("Enable the authenticated Faucet RPC server on testnet and regtest only"));
+    strUsage += HelpMessageOpt("-explore=<n>", _("Enable the Explore game mode on testnet and regtest only"));
     if (showDebug) {
         strUsage += HelpMessageOpt("-rpcworkqueue=<n>", strprintf("Set the depth of the work queue to service RPC calls (default: %d)", DEFAULT_HTTP_WORKQUEUE));
         strUsage += HelpMessageOpt("-rpcservertimeout=<n>", strprintf("Timeout during HTTP requests (default: %d)", DEFAULT_HTTP_SERVER_TIMEOUT));
@@ -878,6 +880,8 @@ bool AppInit2(Config& config, boost::thread_group& threadGroup, CScheduler& sche
         if (Garden::IsEnabled())
             Garden::Initialize();
     }
+    if (Explore::IsRequested() && !Explore::IsEnabled())
+        LogPrintf("Warning: Explore is disabled on mainnet or could not initialize.\n");
 
     // also see: InitParameterInteraction()
 
@@ -1568,6 +1572,8 @@ bool AppInit2(Config& config, boost::thread_group& threadGroup, CScheduler& sche
     StartNode(threadGroup, scheduler);
 
 #ifdef ENABLE_WALLET
+    if (Faucet::IsServerEnabled())
+        Faucet::StartMaintenance(scheduler);
     // Mine proof-of-stake blocks in the background
     if (!GetBoolArg("-staking", false))
         LogPrintf("Staking disabled\n");

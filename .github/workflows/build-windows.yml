@@ -6,6 +6,7 @@ on:
       - build-windows-action
       - world-garden-p2p-v02
       - world-faucet-v01
+      - world-explore-treasure-v02
   pull_request:
     branches:
       - world-gui-v01

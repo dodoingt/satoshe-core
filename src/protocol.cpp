@@ -42,6 +42,7 @@ const char *BLOCKTXN="blocktxn";
 const char *GARDENOP="gardenop";
 const char *GARDENREQ="gardenreq";
 const char *GARDENSTATE="gardenst";
+const char *EXPLORE="explore";
 };
 
 /** All known message types. Keep this in the same order as the list of
@@ -77,6 +78,7 @@ const static std::string allNetMessageTypes[] = {
     NetMsgType::GARDENOP,
     NetMsgType::GARDENREQ,
     NetMsgType::GARDENSTATE,
+    NetMsgType::EXPLORE,
 };
 const static std::vector<std::string> allNetMessageTypesVec(allNetMessageTypes, allNetMessageTypes+ARRAYLEN(allNetMessageTypes));
 

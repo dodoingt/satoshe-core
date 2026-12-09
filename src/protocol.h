@@ -247,6 +247,7 @@ extern const char *BLOCKTXN;
 extern const char *GARDENOP;
 extern const char *GARDENREQ;
 extern const char *GARDENSTATE;
+extern const char *EXPLORE;
 };
 
 /* Get a vector of all valid message types (see above) */

@@ -47,6 +47,10 @@
 #include "key.h"
 #include "wallet/wallet.h"
 #include "world/garden/garden.h"
+#include "world/explore/explore.h"
+#ifdef ENABLE_WALLET
+#include "wallet/faucet.h"
+#endif
 
 #include <atomic>
 #include <sstream>
@@ -5120,6 +5124,28 @@ bool Garden::SubmitLocal(uint32_t x, uint32_t y, uint8_t item)
     return true;
 }
 
+void Explore::BroadcastLocalPresence()
+{
+    if (!IsEnabled())
+        return;
+    uint256 anchorHash;
+    {
+        LOCK(cs_main);
+        CBlockIndex* tip = chainActive.Tip();
+        if (!tip)
+            return;
+        anchorHash = tip->GetBlockHash();
+    }
+    Presence presence;
+    if (!GetManager().CreateLocalPresence(anchorHash, GetTime(), presence))
+        return;
+    LOCK(cs_vNodes);
+    BOOST_FOREACH(CNode* peer, vNodes) {
+        if (!peer->fDisconnect)
+            peer->PushMessage(NetMsgType::EXPLORE, presence);
+    }
+}
+
 bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, int64_t nTimeReceived, const CChainParams& chainparams)
 {
     LogPrint("net", "received: %s (%u bytes) peer=%d\n", SanitizeString(strCommand), vRecv.size(), pfrom->id);
@@ -5295,6 +5321,45 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
         return false;
     }
 
+    else if (strCommand == NetMsgType::EXPLORE)
+    {
+        if (!Explore::IsEnabled() || vRecv.size() == 0 ||
+            vRecv.size() > Explore::MAX_PRESENCE_SIZE)
+            return true;
+        Explore::Presence presence;
+        try {
+            vRecv >> presence;
+        } catch (const std::exception&) {
+            return true;
+        }
+        if (!vRecv.empty() || presence.networkId != chainparams.GenesisBlock().GetHash())
+            return true;
+        bool anchorValid = false;
+        {
+            LOCK(cs_main);
+            std::map<uint256, CBlockIndex*>::const_iterator anchor =
+                mapBlockIndex.find(presence.anchorBlockHash);
+            CBlockIndex* tip = chainActive.Tip();
+            if (anchor != mapBlockIndex.end() && anchor->second &&
+                anchor->second->nHeight >= 0 &&
+                tip && chainActive[anchor->second->nHeight] == anchor->second &&
+                tip->nHeight - anchor->second->nHeight <= (int)Explore::MAX_ANCHOR_AGE)
+                anchorValid = true;
+        }
+        if (!anchorValid || !Explore::GetManager().ApplyRemotePresence(presence, GetTime()))
+            return true;
+#ifdef ENABLE_WALLET
+        if (Faucet::IsServerEnabled())
+            Faucet::ObservePresence(presence, GetTime());
+#endif
+        LOCK(cs_vNodes);
+        BOOST_FOREACH(CNode* peer, vNodes) {
+            if (peer != pfrom && !peer->fDisconnect)
+                peer->PushMessage(NetMsgType::EXPLORE, presence);
+        }
+        return true;
+    }
+
     else if (strCommand == NetMsgType::GARDENOP ||
              strCommand == NetMsgType::GARDENREQ ||
              strCommand == NetMsgType::GARDENSTATE)
@@ -5460,6 +5525,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
             request.networkId = chainparams.GenesisBlock().GetHash();
             pfrom->PushMessage(NetMsgType::GARDENREQ, request);
         }
+        if (Explore::IsEnabled())
+            Explore::BroadcastLocalPresence();
     }
 
 
