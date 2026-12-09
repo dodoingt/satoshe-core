@@ -2,7 +2,7 @@
 
 #include "hash.h"
 #include "streams.h"
-#include "version.h"
+#include "clientversion.h"
 
 #include <boost/filesystem.hpp>
 #include <cstring>
