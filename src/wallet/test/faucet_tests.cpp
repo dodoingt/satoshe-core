@@ -44,6 +44,7 @@ BOOST_AUTO_TEST_CASE(signed_claim_binds_network_address_nonce_and_time)
     BOOST_CHECK(!Faucet::VerifyClaim("test", address, nonce, requestTime, signature));
     BOOST_CHECK(!Faucet::VerifyClaim(network, otherAddress, nonce, requestTime, signature));
     BOOST_CHECK(!Faucet::VerifyClaim(network, address, std::string(64, 'b'), requestTime, signature));
+    BOOST_CHECK(!Faucet::VerifyClaim(network, address, std::string(64, 'A'), requestTime, signature));
     signature[10] ^= 1;
     BOOST_CHECK(!Faucet::VerifyClaim(network, address, nonce, requestTime, signature));
 }

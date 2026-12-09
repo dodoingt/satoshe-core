@@ -88,6 +88,17 @@ bool ReadAmountArg(const char* name, const char* defaultValue, CAmount& value)
     return ParseMoney(GetArg(name, defaultValue), value) && value > 0;
 }
 
+bool IsCanonicalNonce(const std::string& nonce)
+{
+    if (nonce.size() != 64)
+        return false;
+    for (std::string::const_iterator it = nonce.begin(); it != nonce.end(); ++it) {
+        if (!((*it >= '0' && *it <= '9') || (*it >= 'a' && *it <= 'f')))
+            return false;
+    }
+    return true;
+}
+
 bool GetSettings(Settings& settings, std::string& error)
 {
     if (!ReadAmountArg("-faucetrate", "1.00000000", settings.ratePerHour) ||
@@ -508,7 +519,7 @@ bool VerifyClaim(const std::string& network, const std::string& address,
                  const std::vector<unsigned char>& signature)
 {
     if (!IsNetworkSupported() || network != Params().NetworkIDString() ||
-        nonce.size() != 64 || !IsHex(nonce) || signature.size() != 65)
+        !IsCanonicalNonce(nonce) || signature.size() != 65)
         return false;
     const CTxDestination destination = DecodeDestination(address);
     const CKeyID* keyId = boost::get<CKeyID>(&destination);
@@ -566,7 +577,7 @@ static UniValue FaucetClaimRPC(const UniValue& params, bool fHelp)
     if (network.size() > 16 || address.size() > 128 || nonce.size() != 64 ||
         signatureText.size() > 256 ||
         network.size() + address.size() + nonce.size() + signatureText.size() + 32 > MAX_CLAIM_BYTES ||
-        !IsHex(nonce))
+        !IsCanonicalNonce(nonce))
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Faucet claim exceeds size limits or contains malformed fields.");
 
     const std::vector<unsigned char> signature = DecodeBase64(signatureText);
