@@ -4,6 +4,7 @@
 #include "game/dungeon/dungeonmap.h"
 
 #include <stdint.h>
+#include <deque>
 #include <set>
 #include <vector>
 
@@ -105,6 +106,7 @@ private:
     uint8_t collectedCoins;
     bool complete;
     std::set<uint256> seenInputs;
+    std::deque<uint256> recentInputs;
 
     void CollectCoins();
     void MoveEnemies();

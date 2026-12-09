@@ -11,6 +11,7 @@ namespace {
 
 static const int DX[4] = {0, -1, 0, 1};
 static const int DY[4] = {-1, 0, 1, 0};
+static const size_t MAX_REMEMBERED_STATE_INPUTS = 4096;
 
 static std::vector<int> DistancesFrom(const Map& map, const Position& start)
 {
@@ -121,6 +122,7 @@ void State::Reset(const Map& mapIn, uint32_t scoreIn)
     collectedCoins = 0;
     complete = false;
     seenInputs.clear();
+    recentInputs.clear();
     for (unsigned int i = 0; i < 2; ++i) {
         players[i] = PlayerState();
         players[i].position = map.playerStart[i];
@@ -164,6 +166,7 @@ bool State::Restore(uint64_t tickIn, const Position playerPositions[2],
     complete = playerPositions[0] == map.goal ||
         ((connectedMask & 2) != 0 && playerPositions[1] == map.goal);
     seenInputs.clear();
+    recentInputs.clear();
     for (unsigned int i = 0; i < 2; ++i) {
         players[i].position = playerPositions[i];
         players[i].hitPoints = playerHitPoints[i];
@@ -216,6 +219,11 @@ bool State::ApplyInput(const Input& input)
         return false;
     if (!seenInputs.insert(input.messageHash).second)
         return false;
+    recentInputs.push_back(input.messageHash);
+    while (recentInputs.size() > MAX_REMEMBERED_STATE_INPUTS) {
+        seenInputs.erase(recentInputs.front());
+        recentInputs.pop_front();
+    }
 
     PlayerState& player = players[input.playerId - 1];
     if (input.type == INPUT_LEAVE) {
