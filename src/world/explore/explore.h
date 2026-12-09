@@ -43,7 +43,7 @@ struct Position
 
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename Operation>
-    inline void SerializationOp(Stream& s, Operation action, int nType, int nVersion)
+    inline void SerializationOp(Stream& s, Operation ser_action, int nType, int nVersion)
     {
         READWRITE(x);
         READWRITE(y);
@@ -70,7 +70,7 @@ struct Presence
 
     ADD_SERIALIZE_METHODS;
     template <typename Stream, typename Operation>
-    inline void SerializationOp(Stream& s, Operation action, int nType, int nVersion)
+    inline void SerializationOp(Stream& s, Operation ser_action, int nType, int nVersion)
     {
         READWRITE(protocolVersion);
         READWRITE(networkId);
