@@ -20,6 +20,7 @@
 #include "walletmodel.h"
 #include "worldpage.h"
 #include "world/garden/garden.h"
+#include "game/dungeon/dungeonmanager.h"
 
 #include "ui_interface.h"
 #include "util.h"
@@ -69,9 +70,10 @@ WalletView::WalletView(const PlatformStyle *_platformStyle, const Config *cfg, Q
     addWidget(sendCoinsPage);
     bool includeCanvas = GetBoolArg("-world", false);
     bool includeGarden = Garden::IsEnabled();
-    if (includeCanvas || includeGarden)
+    bool includeDungeon = Dungeon::IsEnabled();
+    if (includeCanvas || includeGarden || includeDungeon)
     {
-        worldPage = new WorldPage(includeCanvas, includeGarden, this);
+        worldPage = new WorldPage(includeCanvas, includeGarden, includeDungeon, this);
         addWidget(worldPage);
     }
 

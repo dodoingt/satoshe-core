@@ -1,4 +1,5 @@
 #include "worldpage.h"
+#include "dungeonpage.h"
 
 #include "clientmodel.h"
 #include "guiutil.h"
@@ -305,10 +306,12 @@ void GardenCanvasWidget::wheelEvent(QWheelEvent *event)
     update();
 }
 
-WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
+WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeDungeon,
+                     QWidget *parent) :
     QWidget(parent),
     canvasWidget(0),
     gardenCanvasWidget(0),
+    dungeonPage(0),
     coordinateLabel(0),
     colorLabel(0),
     gardenCoordinateLabel(0),
@@ -320,9 +323,11 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
 {
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(6, 6, 6, 6);
+    QWidget *canvasView = 0;
+    QWidget *gardenView = 0;
 
     if (includeCanvas) {
-        QWidget *canvasView = new QWidget(viewStack);
+        canvasView = new QWidget(viewStack);
         QVBoxLayout *canvasLayout = new QVBoxLayout(canvasView);
         QButtonGroup *paletteGroup = new QButtonGroup(canvasView);
         paletteGroup->setExclusive(true);
@@ -369,7 +374,7 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
 
     if (includeGarden) {
         Garden::Initialize();
-        QWidget *gardenView = new QWidget(viewStack);
+        gardenView = new QWidget(viewStack);
         QVBoxLayout *gardenLayout = new QVBoxLayout(gardenView);
         QHBoxLayout *gardenStatus = new QHBoxLayout();
         gardenCoordinateLabel = new QLabel(tr("X: -, Y: -"), gardenView);
@@ -420,16 +425,38 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
         updateGardenStatus();
     }
 
-    if (includeCanvas && includeGarden) {
+    if (includeDungeon) {
+        dungeonPage = new DungeonPage(viewStack);
+        viewStack->addWidget(dungeonPage);
+    }
+
+    if ((includeCanvas ? 1 : 0) + (includeGarden ? 1 : 0) +
+        (includeDungeon ? 1 : 0) > 1) {
         QHBoxLayout *modeLayout = new QHBoxLayout();
-        QPushButton *canvasButton = new QPushButton(tr("Canvas"), this);
-        QPushButton *gardenButton = new QPushButton(tr("Garden"), this);
-        modeLayout->addWidget(canvasButton);
-        modeLayout->addWidget(gardenButton);
+        if (canvasView) {
+            QPushButton *canvasButton = new QPushButton(tr("Canvas"), this);
+            modeLayout->addWidget(canvasButton);
+            connect(canvasButton, &QPushButton::clicked, this, [this, canvasView]() {
+                viewStack->setCurrentWidget(canvasView);
+            });
+        }
+        if (gardenView) {
+            QPushButton *gardenButton = new QPushButton(tr("Garden"), this);
+            modeLayout->addWidget(gardenButton);
+            connect(gardenButton, &QPushButton::clicked, this, [this, gardenView]() {
+                viewStack->setCurrentWidget(gardenView);
+            });
+        }
+        if (dungeonPage) {
+            QPushButton *dungeonButton = new QPushButton(tr("Dungeon"), this);
+            modeLayout->addWidget(dungeonButton);
+            connect(dungeonButton, &QPushButton::clicked, this, [this]() {
+                viewStack->setCurrentWidget(dungeonPage);
+                dungeonPage->setFocus();
+            });
+        }
         modeLayout->addStretch();
         layout->addLayout(modeLayout);
-        connect(canvasButton, &QPushButton::clicked, this, [this]() { viewStack->setCurrentIndex(0); });
-        connect(gardenButton, &QPushButton::clicked, this, [this]() { viewStack->setCurrentIndex(1); });
     }
     layout->addWidget(viewStack, 1);
 }
@@ -438,6 +465,8 @@ void WorldPage::setClientModel(ClientModel *model)
 {
     clientModel = model;
     updateGardenStatus();
+    if (dungeonPage)
+        dungeonPage->setClientModel(model);
 }
 
 void WorldPage::updateGardenStatus()

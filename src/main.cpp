@@ -47,6 +47,7 @@
 #include "key.h"
 #include "wallet/wallet.h"
 #include "world/garden/garden.h"
+#include "game/dungeon/dungeonmanager.h"
 
 #include <atomic>
 #include <sstream>
@@ -5120,6 +5121,125 @@ bool Garden::SubmitLocal(uint32_t x, uint32_t y, uint8_t item)
     return true;
 }
 
+bool Dungeon::CreateRoom()
+{
+    if (!IsEnabled() || !Initialize())
+        return false;
+    {
+        LOCK(cs_main);
+        CBlockIndex* tip = chainActive.Tip();
+        if (tip)
+            GetManager().UpdateChainTip(tip->GetBlockHash(), (uint32_t)tip->nHeight);
+    }
+    return GetManager().CreateRoom();
+}
+
+bool Dungeon::RequestRoom()
+{
+    if (!IsEnabled() || !Initialize())
+        return false;
+    RoomRequest request;
+    if (!GetManager().CreateJoinRequest(request))
+        return false;
+    LOCK(cs_vNodes);
+    BOOST_FOREACH(CNode* peer, vNodes) {
+        if (peer->fSuccessfullyConnected && !peer->fDisconnect)
+            peer->PushMessage(NetMsgType::DUNGEONREQ, request);
+    }
+    return true;
+}
+
+bool Dungeon::SubmitInput(uint8_t type)
+{
+    if (!IsEnabled() || !Initialize())
+        return false;
+    Input input;
+    if (!GetManager().MakeLocalInput(type, input))
+        return false;
+    Status status = GetManager().GetStatus();
+    int targetPeer = status.role == ROOM_HOST ?
+        GetManager().GetPlayer2PeerId() : GetManager().GetHostPeerId();
+    if (targetPeer >= 0) {
+        LOCK(cs_vNodes);
+        BOOST_FOREACH(CNode* peer, vNodes) {
+            if (peer->id == targetPeer && !peer->fDisconnect)
+                peer->PushMessage(NetMsgType::DUNGEONINPUT, input);
+        }
+    }
+    return true;
+}
+
+bool Dungeon::LeaveRoom()
+{
+    if (!GetManager().IsInitialized())
+        return false;
+    Status status = GetManager().GetStatus();
+    if (status.role == ROOM_HOST || status.role == ROOM_CLIENT) {
+        Input input;
+        if (GetManager().MakeLocalInput(INPUT_LEAVE, input)) {
+            int targetPeer = status.role == ROOM_HOST ?
+                GetManager().GetPlayer2PeerId() : GetManager().GetHostPeerId();
+            if (targetPeer >= 0) {
+                LOCK(cs_vNodes);
+                BOOST_FOREACH(CNode* peer, vNodes) {
+                    if (peer->id == targetPeer && !peer->fDisconnect)
+                        peer->PushMessage(NetMsgType::DUNGEONINPUT, input);
+                }
+            }
+        }
+    }
+    GetManager().LeaveRoom();
+    return true;
+}
+
+bool Dungeon::Regenerate()
+{
+    if (!IsEnabled() || !Initialize())
+        return false;
+    {
+        LOCK(cs_main);
+        CBlockIndex* tip = chainActive.Tip();
+        if (tip)
+            GetManager().UpdateChainTip(tip->GetBlockHash(), (uint32_t)tip->nHeight);
+    }
+    if (!GetManager().Regenerate())
+        return false;
+    int peerId = GetManager().GetPlayer2PeerId();
+    if (peerId >= 0) {
+        Snapshot snapshot = GetManager().GetSnapshot(2);
+        LOCK(cs_vNodes);
+        BOOST_FOREACH(CNode* peer, vNodes) {
+            if (peer->id == peerId && !peer->fDisconnect)
+                peer->PushMessage(NetMsgType::DUNGEONSTATE, snapshot);
+        }
+    }
+    return true;
+}
+
+bool Dungeon::AdvanceGameTick()
+{
+    if (!IsEnabled() || !GetManager().IsInitialized())
+        return false;
+    {
+        LOCK(cs_main);
+        CBlockIndex* tip = chainActive.Tip();
+        if (tip)
+            GetManager().UpdateChainTip(tip->GetBlockHash(), (uint32_t)tip->nHeight);
+    }
+    if (!GetManager().AdvanceTick())
+        return true;
+    int peerId = GetManager().GetPlayer2PeerId();
+    if (peerId >= 0) {
+        Snapshot snapshot = GetManager().GetSnapshot(2);
+        LOCK(cs_vNodes);
+        BOOST_FOREACH(CNode* peer, vNodes) {
+            if (peer->id == peerId && !peer->fDisconnect)
+                peer->PushMessage(NetMsgType::DUNGEONSTATE, snapshot);
+        }
+    }
+    return true;
+}
+
 bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, int64_t nTimeReceived, const CChainParams& chainparams)
 {
     LogPrint("net", "received: %s (%u bytes) peer=%d\n", SanitizeString(strCommand), vRecv.size(), pfrom->id);
@@ -5295,6 +5415,83 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
         return false;
     }
 
+    else if (strCommand == NetMsgType::DUNGEONREQ ||
+             strCommand == NetMsgType::DUNGEONINPUT ||
+             strCommand == NetMsgType::DUNGEONSTATE)
+    {
+        if (!pfrom->fSuccessfullyConnected || !Dungeon::IsEnabled() ||
+            vRecv.size() > Dungeon::MAX_P2P_MESSAGE_SIZE)
+            return true;
+        size_t expectedSize = strCommand == NetMsgType::DUNGEONREQ ?
+            Dungeon::ROOM_REQUEST_MESSAGE_SIZE :
+            (strCommand == NetMsgType::DUNGEONINPUT ? Dungeon::INPUT_MESSAGE_SIZE :
+             Dungeon::STATE_MESSAGE_SIZE);
+        if (vRecv.size() != expectedSize || !Dungeon::Initialize())
+            return true;
+
+        if (strCommand == NetMsgType::DUNGEONREQ) {
+            Dungeon::RoomRequest request;
+            try {
+                vRecv >> request;
+            } catch (const std::exception& e) {
+                LogPrint("net", "Ignoring malformed Dungeon room request from peer=%d: %s\n",
+                         pfrom->id, e.what());
+                return true;
+            }
+            if (!vRecv.empty() || request.networkId != chainparams.GenesisBlock().GetHash())
+                return true;
+            Dungeon::Snapshot snapshot;
+            if (Dungeon::GetManager().HandleRoomRequest(request, pfrom->id, snapshot))
+                pfrom->PushMessage(NetMsgType::DUNGEONSTATE, snapshot);
+            return true;
+        }
+
+        if (strCommand == NetMsgType::DUNGEONINPUT) {
+            Dungeon::Input input;
+            try {
+                vRecv >> input;
+            } catch (const std::exception& e) {
+                LogPrint("net", "Ignoring malformed Dungeon input from peer=%d: %s\n",
+                         pfrom->id, e.what());
+                return true;
+            }
+            if (!vRecv.empty())
+                return true;
+            Dungeon::Input accepted;
+            if (!Dungeon::GetManager().HandleInput(input, pfrom->id, accepted))
+                LogPrint("net", "Ignoring invalid Dungeon input from peer=%d\n", pfrom->id);
+            return true;
+        }
+
+        Dungeon::Snapshot snapshot;
+        try {
+            vRecv >> snapshot;
+        } catch (const std::exception& e) {
+            LogPrint("net", "Ignoring malformed Dungeon state from peer=%d: %s\n",
+                     pfrom->id, e.what());
+            return true;
+        }
+        if (!vRecv.empty() || snapshot.networkId != chainparams.GenesisBlock().GetHash())
+            return true;
+        bool anchorValid = false;
+        {
+            LOCK(cs_main);
+            int height = chainActive.Height();
+            if (height >= 0 && snapshot.anchorBlockHeight <= (uint32_t)height) {
+                CBlockIndex* anchor = chainActive[snapshot.anchorBlockHeight];
+                anchorValid = anchor && anchor->GetBlockHash() == snapshot.anchorBlockHash;
+            }
+        }
+        if (!anchorValid) {
+            LogPrint("net", "Ignoring Dungeon state from peer=%d with an unknown chain anchor\n",
+                     pfrom->id);
+            return true;
+        }
+        if (!Dungeon::GetManager().HandleSnapshot(snapshot, pfrom->id))
+            LogPrint("net", "Ignoring invalid Dungeon state from peer=%d\n", pfrom->id);
+        return true;
+    }
+
     else if (strCommand == NetMsgType::GARDENOP ||
              strCommand == NetMsgType::GARDENREQ ||
              strCommand == NetMsgType::GARDENSTATE)
@@ -5459,6 +5656,12 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
             Garden::StateRequest request;
             request.networkId = chainparams.GenesisBlock().GetHash();
             pfrom->PushMessage(NetMsgType::GARDENREQ, request);
+        }
+        if (Dungeon::IsEnabled() && Dungeon::Initialize() &&
+            Dungeon::GetManager().GetStatus().role == Dungeon::ROOM_CLIENT_WAITING) {
+            Dungeon::RoomRequest request;
+            if (Dungeon::GetManager().CreateJoinRequest(request))
+                pfrom->PushMessage(NetMsgType::DUNGEONREQ, request);
         }
     }
 

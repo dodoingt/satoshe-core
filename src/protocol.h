@@ -247,6 +247,9 @@ extern const char *BLOCKTXN;
 extern const char *GARDENOP;
 extern const char *GARDENREQ;
 extern const char *GARDENSTATE;
+extern const char *DUNGEONREQ;
+extern const char *DUNGEONINPUT;
+extern const char *DUNGEONSTATE;
 };
 
 /* Get a vector of all valid message types (see above) */

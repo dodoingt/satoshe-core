@@ -181,6 +181,11 @@ BITCOIN_CORE_H = \
   torcontrol.h \
   txdb.h \
   txmempool.h \
+  game/dungeon/dungeonmap.h \
+  game/dungeon/dungeonstate.h \
+  game/dungeon/dungeonprotocol.h \
+  game/dungeon/dungeondb.h \
+  game/dungeon/dungeonmanager.h \
   world/garden/garden.h \
   ui_interface.h \
   uint256.h \
@@ -248,6 +253,11 @@ libbitcoin_server_a_SOURCES = \
   torcontrol.cpp \
   txdb.cpp \
   txmempool.cpp \
+  game/dungeon/dungeonmap.cpp \
+  game/dungeon/dungeonstate.cpp \
+  game/dungeon/dungeonprotocol.cpp \
+  game/dungeon/dungeondb.cpp \
+  game/dungeon/dungeonmanager.cpp \
   world/garden/garden.cpp \
   ui_interface.cpp \
   validationinterface.cpp \

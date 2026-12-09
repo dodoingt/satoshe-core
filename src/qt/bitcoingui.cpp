@@ -37,6 +37,7 @@
 #include "ui_interface.h"
 #include "util.h"
 #include "world/garden/garden.h"
+#include "game/dungeon/dungeonmanager.h"
 
 #include <iostream>
 
@@ -314,10 +315,10 @@ void BitcoinGUI::createActions()
     historyAction->setShortcut(QKeySequence(Qt::ALT + Qt::Key_4));
     tabGroup->addAction(historyAction);
 
-    if (GetBoolArg("-world", false) || Garden::IsEnabled())
+    if (GetBoolArg("-world", false) || Garden::IsEnabled() || Dungeon::IsEnabled())
     {
         worldAction = new QAction(tr("&World"), this);
-        worldAction->setStatusTip(tr("Open the local World canvas and Garden"));
+        worldAction->setStatusTip(tr("Open the World canvas, Garden, and Dungeon"));
         worldAction->setToolTip(worldAction->statusTip());
         worldAction->setCheckable(true);
         worldAction->setShortcut(QKeySequence(Qt::ALT + Qt::Key_5));

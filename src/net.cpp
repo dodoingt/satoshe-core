@@ -22,6 +22,7 @@
 #include "ui_interface.h"
 #include "utilstrencodings.h"
 #include "world/garden/garden.h"
+#include "game/dungeon/dungeonmanager.h"
 
 #ifdef WIN32
 #include <string.h>
@@ -2447,6 +2448,7 @@ CNode::~CNode()
         delete pfilter;
 
     Garden::GetManager().ForgetPeer(GetId());
+    Dungeon::GetManager().ForgetPeer(GetId());
     GetNodeSignals().FinalizeNode(GetId());
 }
 

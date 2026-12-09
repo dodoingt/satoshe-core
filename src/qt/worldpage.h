@@ -19,6 +19,7 @@ class QString;
 QT_END_NAMESPACE
 
 class ClientModel;
+class DungeonPage;
 
 class WorldCanvasWidget : public QWidget
 {
@@ -94,12 +95,14 @@ class WorldPage : public QWidget
     Q_OBJECT
 
 public:
-    explicit WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent = 0);
+    explicit WorldPage(bool includeCanvas, bool includeGarden, bool includeDungeon,
+                       QWidget *parent = 0);
     void setClientModel(ClientModel *clientModel);
 
 private:
     WorldCanvasWidget *canvasWidget;
     GardenCanvasWidget *gardenCanvasWidget;
+    DungeonPage *dungeonPage;
     QLabel *coordinateLabel;
     QLabel *colorLabel;
     QLabel *gardenCoordinateLabel;

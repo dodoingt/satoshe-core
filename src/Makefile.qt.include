@@ -159,7 +159,8 @@ QT_MOC_CPP = \
   qt/moc_walletframe.cpp \
   qt/moc_walletmodel.cpp \
   qt/moc_walletview.cpp \
-  qt/moc_worldpage.cpp
+  qt/moc_worldpage.cpp \
+  qt/moc_dungeonpage.cpp
 
 BITCOIN_MM = \
   qt/macdockiconhandler.mm \
@@ -236,6 +237,7 @@ BITCOIN_QT_H = \
   qt/walletmodeltransaction.h \
   qt/walletview.h \
   qt/worldpage.h \
+  qt/dungeonpage.h \
   world/garden/garden.h \
   world/worldcanvas.h \
   qt/winshutdownmonitor.h
@@ -353,7 +355,8 @@ BITCOIN_QT_WALLET_CPP = \
   qt/walletmodel.cpp \
   qt/walletmodeltransaction.cpp \
   qt/walletview.cpp \
-  qt/worldpage.cpp
+  qt/worldpage.cpp \
+  qt/dungeonpage.cpp
 
 BITCOIN_QT_CPP = $(BITCOIN_QT_BASE_CPP)
 if TARGET_WINDOWS
