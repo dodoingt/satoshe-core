@@ -25,6 +25,16 @@ class CRPCCommand;
 
 namespace RPCServer
 {
+    class ClientAddressScope
+    {
+    public:
+        explicit ClientAddressScope(const std::string& address);
+        ~ClientAddressScope();
+    private:
+        std::string previousAddress;
+    };
+    std::string GetCurrentClientAddress();
+
     void OnStarted(boost::function<void ()> slot);
     void OnStopped(boost::function<void ()> slot);
     void OnPreCommand(boost::function<void (const CRPCCommand&)> slot);

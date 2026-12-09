@@ -146,6 +146,8 @@ static bool RPCAuthorized(const std::string& strAuth)
 
 static bool HTTPReq_JSONRPC(HTTPRequest* req, const std::string &)
 {
+    RPCServer::ClientAddressScope clientAddress(req->GetPeer().ToStringIP());
+
     // JSONRPC handles only POST
     if (req->GetRequestMethod() != HTTPRequest::POST) {
         req->WriteReply(HTTP_BAD_METHOD, "JSONRPC server handles only POST requests");

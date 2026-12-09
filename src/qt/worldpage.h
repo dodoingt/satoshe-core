@@ -19,6 +19,8 @@ class QString;
 QT_END_NAMESPACE
 
 class ClientModel;
+class FaucetPage;
+class WalletModel;
 
 class WorldCanvasWidget : public QWidget
 {
@@ -94,12 +96,17 @@ class WorldPage : public QWidget
     Q_OBJECT
 
 public:
-    explicit WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent = 0);
+    explicit WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet, QWidget *parent = 0);
     void setClientModel(ClientModel *clientModel);
+    void setWalletModel(WalletModel *walletModel);
+
+Q_SIGNALS:
+    void donationRequested(const QString& address, const QString& label);
 
 private:
     WorldCanvasWidget *canvasWidget;
     GardenCanvasWidget *gardenCanvasWidget;
+    FaucetPage *faucetPage;
     QLabel *coordinateLabel;
     QLabel *colorLabel;
     QLabel *gardenCoordinateLabel;

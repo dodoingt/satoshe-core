@@ -437,6 +437,15 @@ void SendCoinsDialog::setAddress(const QString &address)
     entry->setAddress(address);
 }
 
+void SendCoinsDialog::setAddress(const QString &address, const QString &label)
+{
+    clear();
+    SendCoinsRecipient recipient;
+    recipient.address = address;
+    recipient.label = label;
+    pasteEntry(recipient);
+}
+
 void SendCoinsDialog::pasteEntry(const SendCoinsRecipient &rv)
 {
     if(!fNewRecipientAllowed)

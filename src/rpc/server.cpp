@@ -38,6 +38,27 @@ static RPCTimerInterface* timerInterface = NULL;
  * @note Can be changed to std::unique_ptr when C++11 */
 static std::map<std::string, std::shared_ptr<RPCTimerBase> > deadlineTimers;
 
+namespace RPCServer
+{
+static thread_local std::string currentClientAddress;
+
+ClientAddressScope::ClientAddressScope(const std::string& address) :
+    previousAddress(currentClientAddress)
+{
+    currentClientAddress = address;
+}
+
+ClientAddressScope::~ClientAddressScope()
+{
+    currentClientAddress = previousAddress;
+}
+
+std::string GetCurrentClientAddress()
+{
+    return currentClientAddress;
+}
+}
+
 static struct CRPCSignals
 {
     boost::signals2::signal<void ()> Started;

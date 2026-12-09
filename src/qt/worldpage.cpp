@@ -1,6 +1,7 @@
 #include "worldpage.h"
 
 #include "clientmodel.h"
+#include "faucetpage.h"
 #include "guiutil.h"
 
 #include "util.h"
@@ -305,10 +306,11 @@ void GardenCanvasWidget::wheelEvent(QWheelEvent *event)
     update();
 }
 
-WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
+WorldPage::WorldPage(bool includeCanvas, bool includeGarden, bool includeFaucet, QWidget *parent) :
     QWidget(parent),
     canvasWidget(0),
     gardenCanvasWidget(0),
+    faucetPage(0),
     coordinateLabel(0),
     colorLabel(0),
     gardenCoordinateLabel(0),
@@ -320,6 +322,9 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
 {
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(6, 6, 6, 6);
+    int canvasIndex = -1;
+    int gardenIndex = -1;
+    int faucetIndex = -1;
 
     if (includeCanvas) {
         QWidget *canvasView = new QWidget(viewStack);
@@ -355,7 +360,7 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
         paletteLayout->addStretch();
         canvasLayout->addLayout(paletteLayout);
         canvasLayout->addWidget(canvasWidget, 1);
-        viewStack->addWidget(canvasView);
+        canvasIndex = viewStack->addWidget(canvasView);
 
         connect(canvasWidget, &WorldCanvasWidget::positionChanged,
                 this, [this](int x, int y) {
@@ -406,7 +411,7 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
         gardenLayout->addLayout(gardenPalette);
 
         gardenLayout->addWidget(gardenCanvasWidget, 1);
-        viewStack->addWidget(gardenView);
+        gardenIndex = viewStack->addWidget(gardenView);
         connect(gardenCanvasWidget, &GardenCanvasWidget::positionChanged,
                 this, [this](int x, int y) {
             gardenCoordinateLabel->setText(x >= 0 ? tr("X: %1, Y: %2").arg(x).arg(y) : tr("X: -, Y: -"));
@@ -420,16 +425,32 @@ WorldPage::WorldPage(bool includeCanvas, bool includeGarden, QWidget *parent) :
         updateGardenStatus();
     }
 
-    if (includeCanvas && includeGarden) {
+    if (includeFaucet) {
+        faucetPage = new FaucetPage(viewStack);
+        faucetIndex = viewStack->addWidget(faucetPage);
+        connect(faucetPage, &FaucetPage::donationRequested,
+                this, &WorldPage::donationRequested);
+    }
+
+    if (viewStack->count() > 1) {
         QHBoxLayout *modeLayout = new QHBoxLayout();
-        QPushButton *canvasButton = new QPushButton(tr("Canvas"), this);
-        QPushButton *gardenButton = new QPushButton(tr("Garden"), this);
-        modeLayout->addWidget(canvasButton);
-        modeLayout->addWidget(gardenButton);
+        if (canvasIndex >= 0) {
+            QPushButton *button = new QPushButton(tr("Canvas"), this);
+            modeLayout->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [this, canvasIndex]() { viewStack->setCurrentIndex(canvasIndex); });
+        }
+        if (gardenIndex >= 0) {
+            QPushButton *button = new QPushButton(tr("Garden"), this);
+            modeLayout->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [this, gardenIndex]() { viewStack->setCurrentIndex(gardenIndex); });
+        }
+        if (faucetIndex >= 0) {
+            QPushButton *button = new QPushButton(tr("Faucet"), this);
+            modeLayout->addWidget(button);
+            connect(button, &QPushButton::clicked, this, [this, faucetIndex]() { viewStack->setCurrentIndex(faucetIndex); });
+        }
         modeLayout->addStretch();
         layout->addLayout(modeLayout);
-        connect(canvasButton, &QPushButton::clicked, this, [this]() { viewStack->setCurrentIndex(0); });
-        connect(gardenButton, &QPushButton::clicked, this, [this]() { viewStack->setCurrentIndex(1); });
     }
     layout->addWidget(viewStack, 1);
 }
@@ -438,6 +459,12 @@ void WorldPage::setClientModel(ClientModel *model)
 {
     clientModel = model;
     updateGardenStatus();
+}
+
+void WorldPage::setWalletModel(WalletModel *model)
+{
+    if (faucetPage)
+        faucetPage->setWalletModel(model);
 }
 
 void WorldPage::updateGardenStatus()

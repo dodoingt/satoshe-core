@@ -190,6 +190,8 @@ public:
     UnlockContext requestUnlock();
 
     bool getPubKey(const CKeyID &address, CPubKey& vchPubKeyOut) const;
+    bool signFaucetClaim(const QString& address, const uint256& hash,
+                         std::vector<unsigned char>& signature);
     bool IsSpendable(const CTxDestination &dest) const;
     void getOutputs(const std::vector<COutPoint>& vOutpoints, std::vector<COutput>& vOutputs);
     bool isSpent(const COutPoint& outpoint) const;

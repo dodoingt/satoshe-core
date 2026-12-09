@@ -40,6 +40,7 @@
 #include "validationinterface.h"
 #include "world/garden/garden.h"
 #ifdef ENABLE_WALLET
+#include "wallet/faucet.h"
 #include "wallet/wallet.h"
 #endif
 #include <stdint.h>
@@ -476,6 +477,8 @@ std::string HelpMessage(HelpMessageMode mode)
     strUsage += HelpMessageOpt("-rpcport=<port>", strprintf(_("Listen for JSON-RPC connections on <port> (default: %u or testnet: %u)"), BaseParams(CBaseChainParams::MAIN).RPCPort(), BaseParams(CBaseChainParams::TESTNET).RPCPort()));
     strUsage += HelpMessageOpt("-rpcallowip=<ip>", _("Allow JSON-RPC connections from specified source. Valid for <ip> are a single IP (e.g. 1.2.3.4), a network/netmask (e.g. 1.2.3.4/255.255.255.0) or a network/CIDR (e.g. 1.2.3.4/24). This option can be specified multiple times"));
     strUsage += HelpMessageOpt("-rpcthreads=<n>", strprintf(_("Set the number of threads to service RPC calls (default: %d)"), DEFAULT_HTTP_THREADS));
+    strUsage += HelpMessageOpt("-faucet=<n>", _("Enable the optional Faucet wallet page on testnet and regtest only"));
+    strUsage += HelpMessageOpt("-faucetserver=<n>", _("Enable the authenticated Faucet RPC server on testnet and regtest only"));
     if (showDebug) {
         strUsage += HelpMessageOpt("-rpcworkqueue=<n>", strprintf("Set the depth of the work queue to service RPC calls (default: %d)", DEFAULT_HTTP_WORKQUEUE));
         strUsage += HelpMessageOpt("-rpcservertimeout=<n>", strprintf("Timeout during HTTP requests (default: %d)", DEFAULT_HTTP_SERVER_TIMEOUT));
@@ -485,6 +488,14 @@ std::string HelpMessage(HelpMessageMode mode)
     strUsage += HelpMessageOpt("-headerspamfiltermaxavg=<n>", strprintf(_("Maximum average size of an index occurrence in the header spam filter (default: %u)"), DEFAULT_HEADER_SPAM_FILTER_MAX_AVG));
 
 #ifdef ENABLE_WALLET
+    strUsage += HelpMessageGroup(_("Faucet options:"));
+    strUsage += HelpMessageOpt("-faucetrate=<amount>", _("Faucet accrual per hour (default: 1.0 SATO)"));
+    strUsage += HelpMessageOpt("-faucetmax=<amount>", _("Maximum Faucet accrual per address (default: 12.0 SATO)"));
+    strUsage += HelpMessageOpt("-faucetmin=<amount>", _("Minimum Faucet claim amount (default: 0.25 SATO)"));
+    strUsage += HelpMessageOpt("-faucetaddressdaily=<amount>", _("Maximum daily Faucet amount per address (default: 12.0 SATO)"));
+    strUsage += HelpMessageOpt("-faucetdailylimit=<amount>", _("Maximum total Faucet amount per day (default: 1000.0 SATO)"));
+    strUsage += HelpMessageOpt("-faucetminbalance=<amount>", _("Pause Faucet below this wallet balance (default: 100.0 SATO)"));
+    strUsage += HelpMessageOpt("-faucetdonationaddress=<address>", _("Public donation address shown on the Faucet page"));
     strUsage += HelpMessageGroup(_("Staking options:"));
 //    strUsage += HelpMessageOpt("-staking=<n>", strprintf(_("Enable staking functionality (0-1, default: %u)"), 1));
     strUsage += HelpMessageOpt("-reservebalance=<amount>", _("Keep the specified amount of coins available for spending at all times (default: 0)"));
@@ -951,6 +962,15 @@ bool AppInit2(Config& config, boost::thread_group& threadGroup, CScheduler& sche
         nScriptCheckThreads = MAX_SCRIPTCHECK_THREADS;
 
     fServer = GetBoolArg("-server", false);
+#ifdef ENABLE_WALLET
+    fServer = fServer ||
+        (GetBoolArg("-faucetserver", false) && Faucet::IsNetworkSupported());
+    if ((GetBoolArg("-faucet", false) || GetBoolArg("-faucetserver", false)) &&
+        !Faucet::IsNetworkSupported())
+        LogPrintf("Warning: Faucet is disabled on mainnet; -faucet and -faucetserver have no effect.\n");
+    if (GetBoolArg("-faucetserver", false) && GetBoolArg("-disablewallet", false))
+        LogPrintf("Warning: Faucet server requires the wallet and will not expose Faucet RPC methods with -disablewallet=1.\n");
+#endif
 
     // block pruning; get the amount of disk space (in MiB) to allot for block & undo files
     int64_t nSignedPruneTarget = GetArg("-prune", 0) * 1024 * 1024;

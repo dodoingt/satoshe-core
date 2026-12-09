@@ -26,6 +26,7 @@
 #ifdef ENABLE_WALLET
 #include "walletframe.h"
 #include "walletmodel.h"
+#include "wallet/faucet.h"
 #include "wallet/wallet.h"
 #endif // ENABLE_WALLET
 
@@ -314,7 +315,7 @@ void BitcoinGUI::createActions()
     historyAction->setShortcut(QKeySequence(Qt::ALT + Qt::Key_4));
     tabGroup->addAction(historyAction);
 
-    if (GetBoolArg("-world", false) || Garden::IsEnabled())
+    if (GetBoolArg("-world", false) || Garden::IsEnabled() || Faucet::IsGuiEnabled())
     {
         worldAction = new QAction(tr("&World"), this);
         worldAction->setStatusTip(tr("Open the local World canvas and Garden"));

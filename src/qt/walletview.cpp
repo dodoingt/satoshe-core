@@ -20,6 +20,7 @@
 #include "walletmodel.h"
 #include "worldpage.h"
 #include "world/garden/garden.h"
+#include "wallet/faucet.h"
 
 #include "ui_interface.h"
 #include "util.h"
@@ -69,10 +70,16 @@ WalletView::WalletView(const PlatformStyle *_platformStyle, const Config *cfg, Q
     addWidget(sendCoinsPage);
     bool includeCanvas = GetBoolArg("-world", false);
     bool includeGarden = Garden::IsEnabled();
-    if (includeCanvas || includeGarden)
+    bool includeFaucet = Faucet::IsGuiEnabled();
+    if (includeCanvas || includeGarden || includeFaucet)
     {
-        worldPage = new WorldPage(includeCanvas, includeGarden, this);
+        worldPage = new WorldPage(includeCanvas, includeGarden, includeFaucet, this);
         addWidget(worldPage);
+        connect(worldPage, &WorldPage::donationRequested, this,
+                [this](const QString& address, const QString& label) {
+            setCurrentWidget(sendCoinsPage);
+            sendCoinsPage->setAddress(address, label);
+        });
     }
 
     // Clicking on a transaction on the overview pre-selects the transaction on the transaction history page
@@ -140,6 +147,8 @@ void WalletView::setWalletModel(WalletModel *walletModel)
 
     if (walletModel)
     {
+        if (worldPage)
+            worldPage->setWalletModel(walletModel);
         // Receive and pass through messages from wallet model
         connect(walletModel, SIGNAL(message(QString,QString,unsigned int)), this, SIGNAL(message(QString,QString,unsigned int)));
 

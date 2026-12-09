@@ -11,6 +11,7 @@
 #include "recentrequeststablemodel.h"
 #include "transactiontablemodel.h"
 #include "dstencode.h"
+#include "key.h"
 #include "keystore.h"
 #include "main.h"
 #include "sync.h"
@@ -595,6 +596,25 @@ void WalletModel::UnlockContext::CopyFrom(const UnlockContext& rhs)
 bool WalletModel::getPubKey(const CKeyID &address, CPubKey& vchPubKeyOut) const
 {
     return wallet->GetPubKey(address, vchPubKeyOut);
+}
+
+bool WalletModel::signFaucetClaim(const QString& address, const uint256& hash,
+                                  std::vector<unsigned char>& signature)
+{
+    UnlockContext context(requestUnlock());
+    if (!context.isValid())
+        return false;
+    const CTxDestination destination = DecodeDestination(address.toStdString());
+    const CKeyID *keyId = boost::get<CKeyID>(&destination);
+    if (!keyId)
+        return false;
+    CKey key;
+    {
+        LOCK(wallet->cs_wallet);
+        if (wallet->IsLocked() || !wallet->GetKey(*keyId, key))
+            return false;
+    }
+    return key.SignCompact(hash, signature);
 }
 
 bool WalletModel::IsSpendable(const CTxDestination &dest) const { return wallet->IsMine(dest) & ISMINE_SPENDABLE; }
