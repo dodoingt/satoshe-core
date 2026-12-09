@@ -5337,8 +5337,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv, 
         bool anchorValid = false;
         {
             LOCK(cs_main);
-            std::map<uint256, CBlockIndex*>::const_iterator anchor =
-                mapBlockIndex.find(presence.anchorBlockHash);
+            BlockMap::iterator anchor = mapBlockIndex.find(presence.anchorBlockHash);
             CBlockIndex* tip = chainActive.Tip();
             if (anchor != mapBlockIndex.end() && anchor->second &&
                 anchor->second->nHeight >= 0 &&
