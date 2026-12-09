@@ -1,6 +1,7 @@
 #include "world/explore/explore.h"
 
 #include "chainparams.h"
+#include "clientversion.h"
 #include "hash.h"
 #include "streams.h"
 #include "util.h"
@@ -692,7 +693,8 @@ bool Manager::ApplyRemotePresence(const Presence& presence, int64_t now)
         if (distance > maximumDistance)
             return false;
         if (presence.sequence == existing->second.presence.sequence) {
-            if (presence.messageHash >= existing->second.presence.messageHash)
+            if (presence.messageHash.GetHex() >=
+                existing->second.presence.messageHash.GetHex())
                 return false;
             existing->second.presence = presence;
             existing->second.lastSeen = now;
