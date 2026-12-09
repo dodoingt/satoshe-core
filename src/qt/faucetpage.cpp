@@ -210,7 +210,7 @@ void FaucetPage::claim()
     params.append(address);
     params.append(QString::fromStdString(nonce));
     params.append((double)requestTime);
-    params.append(QString::fromStdString(EncodeBase64(signature)));
+    params.append(QString::fromStdString(EncodeBase64(&signature[0], signature.size())));
     postRPC("faucetclaim", params);
 }
 

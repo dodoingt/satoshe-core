@@ -570,7 +570,7 @@ static UniValue FaucetClaimRPC(const UniValue& params, bool fHelp)
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Faucet claim exceeds size limits or contains malformed fields.");
 
     const std::vector<unsigned char> signature = DecodeBase64(signatureText);
-    if (signature.size() != 65 || EncodeBase64(signature) != signatureText)
+    if (signature.size() != 65 || EncodeBase64(&signature[0], signature.size()) != signatureText)
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Malformed Faucet claim signature.");
 
     StoredClaim claim;
