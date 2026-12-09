@@ -298,7 +298,8 @@ bool Manager::HandleSnapshot(const Snapshot& snapshot, int peerId)
     uint32_t previousStage = state.Stage();
     uint32_t previousScore = state.Score();
     uint256 previousMapHash = state.GetMap().mapHash;
-    if (role == ROOM_CLIENT && beforeHash != snapshot.stateHash) {
+    bool correctingDesync = role == ROOM_CLIENT && beforeHash != snapshot.stateHash;
+    if (correctingDesync) {
         LogPrintf("Dungeon DESYNC correction: before=%s host=%s stage=%u tick=%llu\n",
                   beforeHash.ToString(), snapshot.stateHash.ToString(), snapshot.stage,
                   (unsigned long long)snapshot.gameTick);
@@ -322,7 +323,7 @@ bool Manager::HandleSnapshot(const Snapshot& snapshot, int peerId)
     if (previousStage != state.Stage() || previousScore != state.Score() ||
         previousMapHash != state.GetMap().mapHash)
         SaveCurrentProgress();
-    if (beforeHash != snapshot.stateHash)
+    if (correctingDesync)
         LogPrintf("Dungeon DESYNC corrected: after=%s host=%s\n",
                   state.StateHash().ToString(), snapshot.stateHash.ToString());
     return true;
