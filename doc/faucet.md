@@ -28,9 +28,9 @@ keep the plaintext password out of the config, command line, and logs. Protect
 the configuration and data directory with operating-system permissions. Do
 not expose RPC to the public internet: leave RPC bound to loopback and do not
 set `rpcallowip` for public addresses. If a separate client machine must reach
-the server, use an authenticated SSH tunnel (for example,
-`ssh -L 19332:127.0.0.1:19332 user@faucet-host`) or an equivalently protected
-private connection; do not make an unauthenticated public RPC endpoint.
+the server, use an authenticated SSH tunnel. For regtest, use
+`ssh -L 35715:127.0.0.1:35715 user@faucet-host`; use `25993` instead of
+`35715` for testnet. Do not make an unauthenticated public RPC endpoint.
 
 Start the daemon with the dedicated data directory and network:
 
